@@ -1,6 +1,6 @@
 /* GymLog service worker — caches the whole app so it runs with no internet at all.
    Bump CACHE on every release so phones pick the new files up. */
-const CACHE = 'gymlog-v1.0.0';
+const CACHE = 'gymlog-v1.1.0';
 const ASSETS = [
   './',
   './index.html',

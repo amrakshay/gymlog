@@ -3,7 +3,7 @@
 (() => {
 'use strict';
 
-const VERSION = '1.0.0';
+const VERSION = '1.1.0';
 const KEY = 'gymlog.v1';
 const DEFAULT_WORKOUTS = ['Chest','Back','Shoulders','Biceps','Triceps','Legs','Abs','Cardio','Full Body'];
 const REASONS = ['Work / Late','Rest Day','Sick / Injury','Travel','Other'];
@@ -68,7 +68,8 @@ function load(){
   let s = null;
   try { s = JSON.parse(localStorage.getItem(KEY)); } catch(_) {}
   if (!s || typeof s !== 'object') {
-    s = { entries:{}, settings:{ workouts:[...DEFAULT_WORKOUTS], goal:null }, seeded:false };
+    s = { entries:{}, settings:{ workouts:[...DEFAULT_WORKOUTS], goal:null,
+                                timer:{ duration:60, sound:true } }, seeded:false };
     for (const [date,status,time,trainer,workout,weight,reason,comments] of SEED) {
       s.entries[date] = { date, status, time, trainer: trainer === null ? null : !!trainer,
                           workout, weight, reason, comments };
@@ -80,6 +81,11 @@ function load(){
   if (!Array.isArray(s.settings.workouts) || !s.settings.workouts.length)
     s.settings.workouts = [...DEFAULT_WORKOUTS];
   if (!('goal' in s.settings)) s.settings.goal = null;
+  const t = s.settings.timer;
+  s.settings.timer = {
+    duration: Number.isFinite(t && +t.duration) ? Math.min(3600, Math.max(5, +t.duration)) : 60,
+    sound:    !t || t.sound !== false
+  };
   return s;
 }
 function save(){
@@ -444,15 +450,165 @@ function importBackup(file){
   r.readAsText(file);
 }
 
+/* ---------------- TIMER ----------------
+   A plank/hold countdown: a 5 second lead-in to get into position, then the
+   set duration counting down to zero. Driven by performance.now() rather than
+   setInterval, so it stays accurate even if frames are dropped. */
+const LEAD = 5;
+const T_PRESETS = [20, 30, 45, 60, 90, 120, 180];
+const T_CIRC = 2 * Math.PI * 136;
+
+let tState = 'idle';            // idle | lead | run | paused | done
+let tT0 = 0, tLeftAtPause = 0, tRaf = 0, tLastWhole = null, tWakeLock = null, ac = null;
+
+const tSecs  = () => state.settings.timer.duration;
+const tClock = s => {
+  s = Math.max(0, Math.ceil(s));
+  return s < 60 ? String(s) : `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;
+};
+const tLabel = s =>
+  s < 60 ? `${s}s` : s % 60 === 0 ? `${s/60}:00` : `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;
+
+function beep(freq, dur = 0.12, vol = 0.22){
+  if (!state.settings.timer.sound) return;
+  try {
+    ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+    if (ac.state === 'suspended') ac.resume();
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.type = 'sine'; o.frequency.value = freq;
+    g.gain.setValueAtTime(0.0001, ac.currentTime);
+    g.gain.exponentialRampToValueAtTime(vol, ac.currentTime + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + dur);
+    o.connect(g).connect(ac.destination);
+    o.start(); o.stop(ac.currentTime + dur + 0.02);
+  } catch (_) {}
+}
+
+async function tWake(on){
+  try {
+    if (on && 'wakeLock' in navigator && !tWakeLock) tWakeLock = await navigator.wakeLock.request('screen');
+    else if (!on && tWakeLock) { tWakeLock.release(); tWakeLock = null; }
+  } catch (_) {}
+}
+
+const tAccent = frac =>
+  tState === 'lead' ? 'var(--teal)' : frac <= 0.10 ? '#dc2626' : frac <= 0.30 ? '#d97706' : 'var(--teal)';
+
+function tFrame(){
+  const dial = $('#tDial');
+  const total = tState === 'lead' ? LEAD : tSecs();
+  const left = tT0 + total - performance.now() / 1000;
+
+  if (left <= 0) { tState === 'lead' ? tStartRun() : tFinish(); return; }
+
+  const frac = left / total;
+  dial.style.setProperty('--accent', tAccent(frac));
+  $('#tProg').style.strokeDashoffset = T_CIRC * (1 - frac);
+  $('#tBig').textContent = tState === 'lead' ? String(Math.ceil(left)) : tClock(left);
+
+  const whole = Math.ceil(left);
+  if (whole !== tLastWhole) {
+    tLastWhole = whole;
+    if (tState === 'lead') {
+      const b = $('#tBig');
+      b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop');
+      beep(620, 0.09, 0.18);
+    } else if (whole <= 3) beep(740, 0.1, 0.2);
+  }
+  tRaf = requestAnimationFrame(tFrame);
+}
+
+function tStartLead(){
+  tState = 'lead'; tLastWhole = null;
+  tT0 = performance.now() / 1000;
+  $('#tDial').classList.add('lead');
+  $('#tCap').textContent = 'Get ready'; $('#tCap').classList.add('hot');
+  $('#tGo').textContent = 'Pause';
+  tWake(true); beep(520, 0.1, 0.18);
+  cancelAnimationFrame(tRaf); tRaf = requestAnimationFrame(tFrame);
+}
+function tStartRun(){
+  tState = 'run'; tLastWhole = null;
+  tT0 = performance.now() / 1000;
+  $('#tDial').classList.remove('lead');
+  $('#tCap').textContent = 'Hold'; $('#tCap').classList.remove('hot');
+  beep(880, 0.22, 0.26);
+  tRaf = requestAnimationFrame(tFrame);
+}
+function tPause(){
+  const total = tState === 'lead' ? LEAD : tSecs();
+  tLeftAtPause = tT0 + total - performance.now() / 1000;
+  tState = tState === 'lead' ? 'paused-lead' : 'paused';
+  cancelAnimationFrame(tRaf);
+  $('#tCap').textContent = 'Paused'; $('#tCap').classList.remove('hot');
+  $('#tGo').textContent = 'Resume';
+  tWake(false);
+}
+function tResume(){
+  const wasLead = tState === 'paused-lead';
+  tState = wasLead ? 'lead' : 'run';
+  tT0 = performance.now() / 1000 - ((wasLead ? LEAD : tSecs()) - tLeftAtPause);
+  $('#tCap').textContent = wasLead ? 'Get ready' : 'Hold';
+  $('#tCap').classList.toggle('hot', wasLead);
+  $('#tGo').textContent = 'Pause';
+  tWake(true);
+  tRaf = requestAnimationFrame(tFrame);
+}
+function tFinish(){
+  tState = 'done';
+  cancelAnimationFrame(tRaf);
+  $('#tProg').style.strokeDashoffset = T_CIRC;
+  $('#tBig').textContent = '0';
+  $('#tCap').textContent = 'Done'; $('#tCap').classList.add('hot');
+  $('#tDial').classList.remove('lead');
+  $('#tGo').textContent = 'Start';
+  const f = $('#tFlash');
+  f.style.background = $('#tDial').style.getPropertyValue('--accent') || 'var(--teal)';
+  f.classList.remove('go'); void f.offsetWidth; f.classList.add('go');
+  beep(660, 0.18, 0.28);
+  setTimeout(() => beep(880, 0.45, 0.3), 190);
+  tWake(false);
+}
+function tReset(){
+  tState = 'idle'; tLastWhole = null;
+  cancelAnimationFrame(tRaf);
+  const dial = $('#tDial');
+  dial.classList.remove('lead');
+  dial.style.removeProperty('--accent');
+  $('#tProg').style.strokeDashoffset = 0;
+  $('#tBig').textContent = tClock(tSecs());
+  $('#tCap').textContent = 'Ready'; $('#tCap').classList.remove('hot');
+  $('#tGo').textContent = 'Start';
+  tWake(false);
+}
+const tRunning = () => tState === 'lead' || tState === 'run';
+
+function tSetDuration(secs){
+  state.settings.timer.duration = Math.max(5, Math.min(3600, Math.round(secs)));
+  save();
+  renderTimer();
+  if (!tRunning()) tReset();
+}
+
+function renderTimer(){
+  $('#tProg').style.strokeDasharray = T_CIRC;
+  $('#tDur').textContent = tLabel(tSecs());
+  $('#tPresets').innerHTML = T_PRESETS
+    .map(s => `<button class="t-preset${s === tSecs() ? ' on' : ''}" data-s="${s}">${tLabel(s)}</button>`).join('');
+  $('#btnSound').setAttribute('aria-pressed', String(state.settings.timer.sound));
+  $('#btnSound').setAttribute('aria-label', state.settings.timer.sound ? 'Sound on' : 'Sound off');
+  if (tState === 'idle') tReset();
+}
+
 /* ---------------- navigation ---------------- */
 function show(v){
   view = v;
   $$('.view').forEach(s => s.hidden = (s.id !== 'view-' + v));
   $$('.tab').forEach(b => b.classList.toggle('active', b.dataset.view === v));
-  ({ today:renderToday, log:renderLog, stats:renderStats, more:renderMore })[v]();
+  ({ today:renderToday, log:renderLog, timer:renderTimer, stats:renderStats, more:renderMore })[v]();
   const sc = $('#view-' + v + ' .scroll'); if (sc) sc.scrollTop = 0;
 }
-function renderAll(){ ({ today:renderToday, log:renderLog, stats:renderStats, more:renderMore })[view](); }
+function renderAll(){ ({ today:renderToday, log:renderLog, timer:renderTimer, stats:renderStats, more:renderMore })[view](); }
 
 /* ---------------- wiring ---------------- */
 function wire(){
@@ -551,13 +707,34 @@ function wire(){
   $('#btnWipe').addEventListener('click', () => {
     if (!confirm('Erase every logged day on this phone? This cannot be undone — export a backup first.')) return;
     if (!confirm('Really erase everything?')) return;
-    state = { entries:{}, settings:{ workouts:[...DEFAULT_WORKOUTS], goal:null }, seeded:true };
+    state = { entries:{}, settings:{ workouts:[...DEFAULT_WORKOUTS], goal:null,
+                                     timer:{ duration:60, sound:true } }, seeded:true };
     save(); cur = todayISO(); renderAll(); toast('All data erased');
+  });
+
+
+  // ---- timer ----
+  $('#tGo').addEventListener('click', () => {
+    if (tState === 'idle' || tState === 'done') tStartLead();
+    else if (tState === 'paused' || tState === 'paused-lead') tResume();
+    else tPause();
+  });
+  $('#tReset').addEventListener('click', tReset);
+  $('#tPlus').addEventListener('click',  () => tSetDuration(tSecs() + (tSecs() < 60 ? 5 : 15)));
+  $('#tMinus').addEventListener('click', () => tSetDuration(tSecs() - (tSecs() <= 60 ? 5 : 15)));
+  $('#tPresets').addEventListener('click', ev => {
+    const b = ev.target.closest('.t-preset'); if (b) tSetDuration(+b.dataset.s);
+  });
+  $('#btnSound').addEventListener('click', () => {
+    state.settings.timer.sound = !state.settings.timer.sound;
+    save(); renderTimer();
+    if (state.settings.timer.sound) beep(760, 0.1, 0.2);
   });
 
   // Returning to the app after midnight should land on the new day.
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'visible') return;
+    if (tRunning()) { tWake(true); return; }   // never interrupt a running set
     renderAll();
   });
 }

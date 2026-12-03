@@ -90,6 +90,14 @@ calendar button jumps to any date at all.
 **Log** — every day you have logged, newest first, grouped by month. Tap a row to edit
 that day.
 
+**Timer** — a hold countdown for planks and similar. Pick a duration (presets from 20
+seconds to 3 minutes, or step it up and down), hit Start, and you get a five second
+"get ready" count before the clock starts, so you have time to get into position. The
+ring drains as you hold, turning amber in the last 30% and red in the last 10%. It
+beeps through the lead-in, on the last three seconds and at zero — so you can hold form
+with your eyes on the floor instead of on the phone. The screen is kept awake while a
+set is running, and the sound can be muted from the header.
+
 **Stats** — attendance rate, attended vs missed, latest weight with net change over the
 period, and your current streak. Below that: a weight trend chart, your workout split by
 body part, a breakdown of *why* you missed days, trainer availability, and which part of

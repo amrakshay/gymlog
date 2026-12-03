@@ -227,9 +227,72 @@ input:focus,textarea:focus{outline:2px solid var(--teal);outline-offset:-1px;bor
 .wdot{fill:var(--teal);stroke:var(--surface);stroke-width:2}
 .goal{stroke:var(--text-3);stroke-width:1.2;stroke-dasharray:4 4;fill:none}
 
+
+/* ---------- timer ---------- */
+.t-scroll{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px}
+
+.dial{position:relative;width:min(74vw,290px);aspect-ratio:1;flex:none;--accent:var(--teal)}
+.dial svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;stroke:none}
+.t-track{fill:none;stroke:var(--line);stroke-width:14}
+.t-prog{
+  fill:none;stroke:var(--accent);stroke-width:14;stroke-linecap:round;
+  transform:rotate(-90deg);transform-origin:50% 50%;
+  filter:drop-shadow(0 0 10px color-mix(in srgb,var(--accent) 45%,transparent));
+}
+.t-readout{position:absolute;inset:0;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:3px;pointer-events:none}
+.t-big{
+  font-size:clamp(50px,16vw,72px);font-weight:700;letter-spacing:-.03em;
+  font-variant-numeric:tabular-nums;line-height:1;
+}
+.t-cap{font-size:11.5px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--text-3)}
+.t-cap.hot{color:var(--accent)}
+
+.dial.lead .t-big{font-size:clamp(78px,28vw,132px);color:var(--accent)}
+.dial.lead .t-big.pop{animation:tpop .9s cubic-bezier(.2,.9,.3,1)}
+@keyframes tpop{
+  0%{transform:scale(.45);opacity:0}
+  28%{transform:scale(1.1);opacity:1}
+  100%{transform:scale(1);opacity:1}
+}
+
+.t-presets{display:flex;flex-wrap:wrap;gap:7px;justify-content:center;max-width:330px}
+.t-preset{
+  padding:8px 15px;border-radius:var(--r-pill);background:var(--surface);
+  border:1.5px solid transparent;font-size:14px;font-weight:600;color:var(--text-2);
+  box-shadow:var(--shadow);font-variant-numeric:tabular-nums;
+}
+.t-preset:active{transform:scale(.95)}
+.t-preset.on{background:var(--teal);border-color:var(--teal);color:var(--btn-fg);box-shadow:none}
+
+.t-stepper{display:flex;align-items:center;gap:12px;background:var(--surface);
+  border-radius:var(--r-pill);padding:5px;box-shadow:var(--shadow)}
+.t-stepper button{width:38px;height:38px;border-radius:50%;background:var(--surface-2);
+  font-size:21px;font-weight:600;line-height:1;color:var(--text-2)}
+.t-stepper button:active{transform:scale(.92)}
+.t-stepper b{min-width:74px;text-align:center;font-size:17px;font-weight:650;
+  font-variant-numeric:tabular-nums}
+
+.t-actions{display:flex;gap:10px;width:100%;max-width:330px}
+.t-actions .btn{flex:1;padding:15px;font-size:16px}
+.t-actions .btn.ghost{flex:0 0 38%}
+
+#btnSound .snd-off{display:none}
+#btnSound[aria-pressed="false"]{color:var(--text-3)}
+#btnSound[aria-pressed="false"] .snd-on{display:none}
+#btnSound[aria-pressed="false"] .snd-off{display:block}
+
+.t-flash{position:fixed;inset:0;background:var(--teal);opacity:0;pointer-events:none;z-index:40}
+.t-flash.go{animation:tflash .85s ease-out}
+@keyframes tflash{0%{opacity:.45}100%{opacity:0}}
+
+@media (prefers-reduced-motion: reduce){
+  .dial.lead .t-big.pop,.t-flash.go{animation:none}
+}
+
 /* ---------- tabs ---------- */
 .tabs{
-  flex:none;display:grid;grid-template-columns:repeat(4,1fr);
+  flex:none;display:grid;grid-template-columns:repeat(5,1fr);
   background:color-mix(in srgb, var(--surface) 88%, transparent);
   backdrop-filter:saturate(180%) blur(18px);-webkit-backdrop-filter:saturate(180%) blur(18px);
   border-top:1px solid var(--line);
@@ -237,9 +300,9 @@ input:focus,textarea:focus{outline:2px solid var(--teal);outline-offset:-1px;bor
 }
 .tab{
   height:var(--tabh);display:flex;flex-direction:column;align-items:center;justify-content:center;
-  gap:3px;color:var(--text-3);font-size:10.5px;font-weight:600;letter-spacing:.01em;
+  gap:3px;color:var(--text-3);font-size:10px;font-weight:600;letter-spacing:0;
 }
-.tab svg{width:21px;height:21px}
+.tab svg{width:20px;height:20px}
 .tab.active{color:var(--teal)}
 
 /* ---------- toast ---------- */
