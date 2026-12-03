@@ -26,10 +26,10 @@
 
 ## What it looks like
 
-| Today | Log | Stats | More |
-|:--:|:--:|:--:|:--:|
-| <img src="docs/screenshots/today.png" width="200" alt="Today screen: attended toggle, gym time, trainer, workout chips and weight"> | <img src="docs/screenshots/log.png" width="200" alt="Log screen: history grouped by month"> | <img src="docs/screenshots/stats.png" width="200" alt="Stats screen: attendance, streak, weight chart, workout split"> | <img src="docs/screenshots/more.png" width="200" alt="More screen: backup, workout list, weight goal"> |
-| Log the day in a few taps | Your whole history | Trends and streaks | Backup &amp; settings |
+| Today | Log | Timer | Stats | More |
+|:--:|:--:|:--:|:--:|:--:|
+| <img src="docs/screenshots/today.png" width="170" alt="Today screen: attended toggle, gym time, trainer, workout chips and weight"> | <img src="docs/screenshots/log.png" width="170" alt="Log screen: history grouped by month"> | <img src="docs/screenshots/timer.png" width="170" alt="Timer screen: a countdown ring mid-hold with 46 seconds left, duration presets and a pause button"> | <img src="docs/screenshots/stats.png" width="170" alt="Stats screen: attendance, streak, weight chart, workout split"> | <img src="docs/screenshots/more.png" width="170" alt="More screen: backup, workout list, weight goal"> |
+| Log the day in a few taps | Your whole history | Hold a plank | Trends and streaks | Backup &amp; settings |
 
 <p align="center">
   <img src="docs/screenshots/stats-dark.png" width="220" alt="Stats screen in dark mode">
