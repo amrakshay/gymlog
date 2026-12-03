@@ -183,10 +183,13 @@ the browser console first:
 
 ### Shipping an update
 
-Bump `CACHE` in [`sw.js`](sw.js) (e.g. `gymlog-v1.0.1`) and push. Installed phones pick
-the new version up the next time they open the app with a network available, and the old
-cache is deleted on activation. **Logged data is never touched by an update** — it lives
-in `localStorage`, not in the cache.
+Bump `CACHE` in [`sw.js`](sw.js) (e.g. `gymlog-v1.0.1`) and push.
+
+Serving is cache-first with a background refresh, so an installed phone takes **two opens**
+to show an update: the first open (with a network available) serves the old copy and
+re-downloads in the background, and the second shows the new one. The old cache is deleted
+on activation. **Logged data is never touched by an update** — it lives in `localStorage`,
+not in the cache.
 
 ---
 
@@ -194,8 +197,8 @@ in `localStorage`, not in the cache.
 
 | File | What it is |
 |---|---|
-| `index.html` | All four screens — Today, Log, Stats, More |
-| `app.js` | State, storage, stats, the SVG weight chart, CSV/JSON export |
+| `index.html` | All five screens — Today, Log, Timer, Stats, More |
+| `app.js` | State, storage, stats, the SVG weight chart, the timer, CSV/JSON export |
 | `styles.css` | Design tokens, light and dark themes, iOS safe-area insets |
 | `sw.js` | Service worker — caches the app so it runs offline |
 | `manifest.webmanifest` | Home-screen name, icons, standalone display |
